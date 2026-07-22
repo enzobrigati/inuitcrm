@@ -1,0 +1,12 @@
+/.git
+/.github
+/.idea
+/node_modules
+/vendor
+/var
+/public/build
+/public/bundles
+/.env.local
+/.env.*.local
+/.php-cs-fixer.cache
+/docs

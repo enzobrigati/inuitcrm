@@ -1,0 +1,90 @@
+@import "tailwindcss";
+@source "../templates";
+
+@plugin "@tailwindcss/forms";
+@plugin "@iconify/tailwind4";
+
+
+/* Primitives — bleu institutionnel. Seul endroit où régler le bleu. */
+@theme {
+    --color-brand-50:  #eff5fc;
+    --color-brand-100: #dbe8f6;
+    --color-brand-200: #bcd4ee;
+    --color-brand-300: #8fb6e2;
+    --color-brand-400: #5b91d2;
+    --color-brand-500: #3672bf;
+    --color-brand-600: #245aa6;
+    --color-brand-700: #1f4a87;
+    --color-brand-800: #1d3f6f;
+    --color-brand-900: #1c375d;
+    --color-brand-950: #13233d;
+}
+
+/* Tokens sémantiques (thème clair) — les templates n'utilisent que ces rôles.
+   Surchargés par [data-theme="dark"] plus tard. */
+:root {
+    /* surfaces */
+    --surface:          var(--color-white);
+    --surface-muted:    var(--color-slate-50);
+    --surface-sunken:   var(--color-slate-100);
+    /* bordures (fines, institutionnelles) */
+    --border:           var(--color-slate-200);
+    --border-strong:    var(--color-slate-300);
+    /* texte */
+    --fg:               var(--color-slate-900);
+    --fg-muted:         var(--color-slate-500);
+    --fg-subtle:        var(--color-slate-400);
+    /* primaire (bleu institutionnel) */
+    --primary:          var(--color-brand-600);
+    --primary-hover:    var(--color-brand-700);
+    --primary-contrast: var(--color-white);
+    --primary-subtle:   var(--color-brand-50);
+    --primary-subtle-fg: var(--color-brand-700);
+    /* danger (formulaires : hx-status:422) */
+    --danger:           var(--color-red-600);
+    --danger-subtle:    var(--color-red-50);
+    --danger-subtle-fg: var(--color-red-700);
+    /* anneau de focus */
+    --ring:             var(--color-brand-500);
+}
+
+/* Pont → utilitaires Tailwind. `inline` fait émettre var(--…), d'où la bascule
+   [data-theme] au runtime. Génère bg-surface, text-fg, border-border, … */
+@theme inline {
+    --color-surface:         var(--surface);
+    --color-surface-muted:   var(--surface-muted);
+    --color-surface-sunken:  var(--surface-sunken);
+    --color-border:          var(--border);
+    --color-border-strong:   var(--border-strong);
+    --color-fg:              var(--fg);
+    --color-fg-muted:        var(--fg-muted);
+    --color-fg-subtle:       var(--fg-subtle);
+    --color-primary:         var(--primary);
+    --color-primary-hover:   var(--primary-hover);
+    --color-primary-contrast: var(--primary-contrast);
+    --color-primary-subtle:  var(--primary-subtle);
+    --color-primary-subtle-fg: var(--primary-subtle-fg);
+    --color-danger:          var(--danger);
+    --color-danger-subtle:   var(--danger-subtle);
+    --color-danger-subtle-fg: var(--danger-subtle-fg);
+    --color-ring:            var(--ring);
+}
+
+/* Base */
+@layer base {
+    html {
+        color-scheme: light;
+    }
+
+    body {
+        background-color: var(--surface-sunken);
+        color: var(--fg);
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+    }
+
+    /* Alpine : masque le contenu tant que le composant n'est pas initialisé. */
+    [x-cloak] {
+        display: none !important;
+    }
+}

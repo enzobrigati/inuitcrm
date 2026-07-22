@@ -1,0 +1,22 @@
+{
+    "type": "module",
+    "private": true,
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build"
+    },
+    "devDependencies": {
+        "@iconify-json/lucide": "^1.2.118",
+        "@iconify/tailwind4": "^1.2.3",
+        "@tailwindcss/forms": "^0.5.11",
+        "@tailwindcss/vite": "^4.3.3",
+        "tailwindcss": "^4.3.3",
+        "vite": "^8.0",
+        "vite-plugin-symfony": "^8.2"
+    },
+    "dependencies": {
+        "alpinejs": "^3.15.12",
+        "htmx.org": "4.0.0-beta5",
+        "temporal-polyfill": "^1.0.1"
+    }
+}

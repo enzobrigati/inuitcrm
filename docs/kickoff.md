@@ -1,0 +1,65 @@
+# Kickoff — squelette & premier vertical slice
+
+> Note de démarrage pour Claude Code. Objectif : poser une base propre, puis traverser toute
+> la stack sur l'entité `Visite guidée`. Voir `CLAUDE.md` et `docs/architecture.md`.
+
+## Phase 0 — Squelette (avant toute logique métier)
+
+Objectif : une application Symfony 8.1 conteneurisée, propre, avec l'outillage qualité en place.
+
+- [ ] `composer create-project` Symfony 8.1 (webapp), **PHP 8.4** sur l'hôte (extensions `pdo_pgsql`, `intl`…).
+- [ ] **Dev via `symfony serve`** (PHP sur l'hôte). **Docker Compose** = **services de support
+      uniquement** : `postgres`, `mailpit` (dev), `typesense` (plus tard). Pas de conteneur PHP en dev.
+- [ ] **Dockerfile PHP + worker** pour **prod/CI** (parité dev/prod), même si le dev ne s'en sert pas.
+- [ ] Structure en **couches** (flat) : `src/Domain`, `src/Application`, `src/Infrastructure`,
+      `src/Http` (contrôleurs, Twig, HTMX) et `src/Console` (commandes CLI). Le futur `Core`
+      est le premier module.
+- [ ] Front : **Tailwind CSS v4**, **HTMX**, **Alpine.js**, **Iconify** câblés (AssetMapper ou build).
+- [ ] Qualité : **PHPStan** (niveau max atteignable), **PHP-CS-Fixer** (PSR-12), **PHPUnit**,
+      + CI minimale (lint + stan + tests).
+- [ ] `bin/console`, migrations Doctrine, `.env` propre, README de démarrage.
+- [ ] Mettre à jour la section **Commandes** de `CLAUDE.md` avec les commandes réelles.
+
+**Critère de sortie Phase 0** : `docker compose up` fonctionne, la home répond, PHPStan et les
+tests passent en CI.
+
+## Phase 1 — Fondations metadata-first (minimum viable)
+
+Juste assez de moteur de métadonnées pour porter **une** entité. Ne pas généraliser prématurément.
+
+- [ ] **Modèle de métadonnées** minimal (`Domain`) : définition d'entité + champs typés
+      (string, int, date, bool, money, relation) + une relation simple.
+- [ ] **Format de métadonnées** : décider la représentation (ex. fichiers de module + table de
+      définitions). Documenter le choix dans `docs/architecture.md`.
+- [ ] **Rebuild v0** : commande `bin/console crm:rebuild` qui, à partir des métadonnées d'un
+      module, génère/diffe la table réelle (migration Doctrine DBAL).
+- [ ] **Couche repository pilotée par métadonnées** (DBAL) : lire/écrire un enregistrement +
+      lister avec filtres, **sans classe d'entité écrite à la main**.
+- [ ] **ACL minimale** : record-level `own`/`team`/`all` injectée dans la requête de liste
+      (même si un seul niveau est réellement branché au début).
+
+## Phase 2 — Le vertical slice `Visite guidée`
+
+L'entité vient d'un **module** (métadonnées versionnées) — **pas** encore de création par l'admin.
+
+- [ ] Métadonnées de `Visite guidée` : `date`, `capacité`, `langue`, `tarif`, relation → `Guide`.
+- [ ] `rebuild` → table réelle.
+- [ ] **Liste filtrable** (Twig + HTMX) : filtres, tri, colonnes ; soumise à l'ACL.
+- [ ] **Formulaire** création/édition (Twig + HTMX) piloté par les métadonnées.
+- [ ] Tests sur : rebuild, repository, filtrage ACL.
+
+**Critère de sortie Phase 2** : on crée/édite/liste des `Visite guidée` de bout en bout, via une
+entité 100 % définie par métadonnées, avec ACL. 
+
+## Point de décision (à remonter côté Projet claude.ai)
+
+À la fin du slice, trancher **ADR n°1** (cf. `docs/architecture.md` §10) : la couche DBAL
+metadata-first est-elle agréable, ou faut-il ajuster la stratégie de persistance ? **Décider ici,
+avant** d'empiler dashboards, workflows, emails, etc.
+
+## Rappels (garde-fous)
+
+- Ne pas construire le méta-système complet avant que ce slice fonctionne.
+- Ne pas exposer d'API publique de modules maintenant.
+- Ne pas démarrer la fusion module/admin (ADR n°2) dans ce premier lot : **module-only**.
+- Toute décision structurante → consignée dans `docs/architecture.md` §10.
