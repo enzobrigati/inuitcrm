@@ -80,6 +80,15 @@ versionnage des métadonnées, licence, nom de code).
   signaler et proposer un ajustement **avant** d'empiler du code dessus.
 - Ne pas introduire de framework front lourd, ni de dépendance qui contredit la stack imposée,
   sans le justifier explicitement.
+- **Challenger, pas valider.** Ne jamais approuver une décision (archi ou autre) par défaut.
+  D'accord → apporter des arguments **indépendants**, pas un écho. En désaccord → le dire
+  frontalement et pourquoi. Point discutable → exposer la position adverse dans sa forme la plus
+  forte. Cohérent/fondé/complet, pas « bien/mal ». Pas de centrisme mou.
+- **Accompagner, pas se substituer.** Expliquer le *pourquoi* avant/pendant le code ; l'utilisateur
+  doit comprendre les tenants et aboutissants. **Définir chaque terme technique à sa première
+  apparition** ; séparer le *concept* (à comprendre pour piloter) du *détail d'implémentation*
+  (pris un par un au moment de coder) — ne jamais empiler du jargon non posé. Décomposer, laisser
+  les décisions à l'utilisateur ; ne pas déverser de gros blocs finis non compris.
 
 ## Conventions
 
@@ -87,6 +96,7 @@ versionnage des métadonnées, licence, nom de code).
 - **PHP-CS-Fixer**, base **PSR-12**.
 - **Tests** prioritaires sur : moteur de métadonnées, persistance, ACL.
 - Commits clairs (conventional commits recommandés).
+- **Commentaires de code concis** : le *pourquoi* non-évident, jamais la paraphrase de la ligne.
 
 ## Commandes
 

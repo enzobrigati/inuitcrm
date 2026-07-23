@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Module\Tourism;
+
+use App\Domain\Metadata\EntityDefinition;
+use App\Domain\Metadata\FieldDefinition;
+use App\Domain\Metadata\FieldType;
+use App\Domain\Metadata\MetadataProvider;
+
+/**
+ * Métadonnées livrées par le module Tourisme.
+ *
+ * Cobaye du premier slice : l'entité Visite (guidée), qui exerce plusieurs types de champ.
+ */
+final class TourismMetadataProvider implements MetadataProvider
+{
+    public function entities(): iterable
+    {
+        return [
+            new EntityDefinition('visite', [
+                new FieldDefinition('date', FieldType::Date),
+                new FieldDefinition('capacite', FieldType::Integer),
+                new FieldDefinition('langue', FieldType::String),
+                new FieldDefinition('tarif', FieldType::Money, nullable: true),
+            ]),
+        ];
+    }
+}
