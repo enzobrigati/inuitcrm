@@ -27,12 +27,14 @@ tests passent en CI.
 
 Juste assez de moteur de métadonnées pour porter **une** entité. Ne pas généraliser prématurément.
 
-- [ ] **Modèle de métadonnées** minimal (`Domain`) : définition d'entité + champs typés
-      (string, int, date, bool, money, relation) + une relation simple.
-- [ ] **Format de métadonnées** : décider la représentation (ex. fichiers de module + table de
-      définitions). Documenter le choix dans `docs/architecture.md`.
-- [ ] **Rebuild v0** : commande `bin/console crm:rebuild` qui, à partir des métadonnées d'un
-      module, génère/diffe la table réelle (migration Doctrine DBAL).
+- [x] **Modèle de métadonnées** minimal (`Domain`) : `EntityDefinition` / `FieldDefinition` /
+      `FieldType` (string, int, date, bool, money). *Relation différée à la Phase 2 (contre un
+      besoin réel : `Visite → Guide`).*
+- [x] **Format de métadonnées** : **code PHP** via `MetadataProvider`, `EntityDefinition` comme
+      format canonique ; pas de table de définitions (différée avec l'admin runtime). Cf. **ADR n°9**.
+- [~] **Rebuild v0** : **apply-direct**, pas de migration versionnée (cf. **ADR n°11**). *Cœur fait :
+      `SchemaFactory` (métadonnées → schéma cible, champs système, préfixe `e_`) + tests. Reste : la
+      commande `bin/console crm:rebuild` (introspection filtrée `e_*` → `Comparator` → apply).*
 - [ ] **Couche repository pilotée par métadonnées** (DBAL) : lire/écrire un enregistrement +
       lister avec filtres, **sans classe d'entité écrite à la main**.
 - [ ] **ACL minimale** : record-level `own`/`team`/`all` injectée dans la requête de liste
@@ -43,6 +45,7 @@ Juste assez de moteur de métadonnées pour porter **une** entité. Ne pas gén�
 L'entité vient d'un **module** (métadonnées versionnées) — **pas** encore de création par l'admin.
 
 - [ ] Métadonnées de `Visite guidée` : `date`, `capacité`, `langue`, `tarif`, relation → `Guide`.
+      *Les champs scalaires existent déjà (cobaye `visite` de la Phase 1) ; reste la relation → `Guide` + l'UI.*
 - [ ] `rebuild` → table réelle.
 - [ ] **Liste filtrable** (Twig + HTMX) : filtres, tri, colonnes ; soumise à l'ACL.
 - [ ] **Formulaire** création/édition (Twig + HTMX) piloté par les métadonnées.

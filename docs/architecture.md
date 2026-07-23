@@ -167,7 +167,7 @@ Le slice livre : métadonnées de l'entité (livrées **par un module**, pas enc
 | 1 | Persistance des entités dynamiques : DBAL metadata-repo vs Doctrine ORM généré | **Ouverte** | Trancher via le vertical slice §8 |
 | 2 | Frontière « module (code) » vs « admin (runtime) » : qui crée les entités | **Décidée : les deux** | Modules + admin runtime doivent coexister (priorité/fusion/migration). **Hors du premier slice** — on démarre en module-only |
 | 3 | Versionnage / migration des métadonnées entre versions de modules | **Ouverte** | À concevoir après le slice (lié à l'ADR n°2) |
-| 4 | Licence du projet | **Ouverte** | Avant première publication |
+| 4 | Licence du projet : **AGPLv3** + **CLA** (dual-licensing / open-core) ; copyright « Enzo Brigati » | **Décidée** | Copyleft réseau (protège même en SaaS), préserve la réversibilité (assouplir possible via CLA, l'inverse non). `LICENSE` (AGPL-3.0) + en-tête de fichier via `header_comment` (php-cs-fixer). `CONTRIBUTING.md` + CLA à rédiger **avant** d'accepter des contributions tierces |
 | 5 | Nom de code du projet | **Ouverte** | — |
 | 6 | Serveur applicatif de prod : **FrankenPHP** (HTTP + worker Messenger dans la même image) | **Décidée (Phase 0)** | Alternative php-fpm + nginx écartée pour la simplicité mono-image. À réévaluer avant la prod réelle |
 | 7 | Emplacement des entités ORM techniques : `src/Infrastructure/Persistence/Entity` | **Décidée (Phase 0)** | Garde `Domain` sans dépendance framework — les attributs Doctrine (couplage framework) vivent en Infrastructure |
@@ -178,4 +178,4 @@ Le slice livre : métadonnées de l'entité (livrées **par un module**, pas enc
 
 ---
 
-*Avancement : Phase 0 ✅. **Phase 1 en cours** — modèle de métadonnées `Domain` (`EntityDefinition`/`FieldDefinition`/`FieldType`) ✅, collecte par module (`MetadataProvider` + `MetadataRegistry`) ✅. **Prochaine étape : `crm:rebuild` v0** — métadonnées → table réelle (cf. `docs/kickoff.md`).*
+*Avancement : Phase 0 ✅. **Phase 1 en cours** — métadonnées `Domain` ✅, collecte par module ✅, **cœur du rebuild** (`SchemaFactory` : schéma cible + champs système + préfixe `e_`) + validations (`InvalidDefinition`) + tests ✅. **Prochaine étape : la commande `crm:rebuild`** — introspection filtrée `e_*` → `Comparator` DBAL → apply (Docker/postgres requis). Puis repository DBAL, puis ACL.*
