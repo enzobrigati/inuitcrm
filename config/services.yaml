@@ -31,3 +31,9 @@ services:
     App\Application\Metadata\MetadataRegistry:
         arguments:
             $providers: !tagged_iterator crm.metadata_provider
+
+    # Pas encore de consommateur applicatif (UI en Phase 2) : sans référence, le compilateur
+    # l'inline et le retire du conteneur. Public → présent et récupérable (tests, analyse) ;
+    # repassera privé quand un contrôleur l'injectera par DI.
+    App\Infrastructure\Persistence\EntityRepository:
+        public: true

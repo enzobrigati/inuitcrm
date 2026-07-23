@@ -32,9 +32,10 @@ Juste assez de moteur de métadonnées pour porter **une** entité. Ne pas gén�
       besoin réel : `Visite → Guide`).*
 - [x] **Format de métadonnées** : **code PHP** via `MetadataProvider`, `EntityDefinition` comme
       format canonique ; pas de table de définitions (différée avec l'admin runtime). Cf. **ADR n°9**.
-- [~] **Rebuild v0** : **apply-direct**, pas de migration versionnée (cf. **ADR n°11**). *Cœur fait :
-      `SchemaFactory` (métadonnées → schéma cible, champs système, préfixe `e_`) + tests. Reste : la
-      commande `bin/console crm:rebuild` (introspection filtrée `e_*` → `Comparator` → apply).*
+- [x] **Rebuild v0** : **apply-direct**, pas de migration versionnée (cf. **ADR n°11**). `SchemaFactory`
+      (métadonnées → schéma cible) + `SchemaRebuilder` (introspection filtrée `e_*` → `Comparator` →
+      SQL/apply) + commande `crm:rebuild` (`--dry-run`, garde-fou destructif via `--force`). Idempotence
+      et garde-fou vérifiés contre Postgres réel. *Reste (optionnel) : test d'intégration automatisé.*
 - [ ] **Couche repository pilotée par métadonnées** (DBAL) : lire/écrire un enregistrement +
       lister avec filtres, **sans classe d'entité écrite à la main**.
 - [ ] **ACL minimale** : record-level `own`/`team`/`all` injectée dans la requête de liste

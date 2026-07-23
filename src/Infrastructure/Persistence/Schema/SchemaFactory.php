@@ -46,18 +46,25 @@ final class SchemaFactory
      */
     public function createSchema(iterable $definitions): Schema
     {
-        $schema = new Schema();
+        $tables = [];
 
         foreach ($definitions as $definition) {
-            $this->createTable($schema, $definition);
+            $tables[] = $this->table($definition);
         }
 
-        return $schema;
+        return new Schema($tables);
     }
 
-    private function createTable(Schema $schema, EntityDefinition $definition): void
+    /**
+     * Table cible d'une entité : les mêmes définitions de colonnes (système + métier) que celles
+     * matérialisées au rebuild. Exposée pour que le repository *relise* les valeurs avec les types
+     * exacts qui ont servi à les écrire — une seule source de vérité, pas de mapping dupliqué.
+     *
+     * @throws InvalidDefinition si un champ métier réutilise un nom système réservé
+     */
+    public function table(EntityDefinition $definition): Table
     {
-        $table = $schema->createTable($this->tableNaming->tableName($definition));
+        $table = new Table($this->tableNaming->tableName($definition));
 
         $this->addSystemColumns($table);
 
@@ -72,6 +79,8 @@ final class SchemaFactory
                 ['notnull' => !$field->nullable],
             );
         }
+
+        return $table;
     }
 
     /**

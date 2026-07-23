@@ -2,11 +2,14 @@ parameters:
     level: max
     paths:
         - src
+        - tests
     excludePaths:
         # Bootstrap framework généré. getAllowedEnvs() y est un override de la
         # méthode privée de KernelTrait : appelée au runtime, mais PHPStan analyse
         # le trait isolément et la voit « unused » (faux positif).
         - src/Kernel.php
+        # Bootstrap de test généré par symfony/flex (scaffolding, pas notre code).
+        - tests/bootstrap.php
     # Fourni par phpstan/phpstan-symfony (auto-chargé via phpstan/extension-installer).
     # Le conteneur dev doit être compilé au préalable : bin/console cache:warmup.
     symfony:
