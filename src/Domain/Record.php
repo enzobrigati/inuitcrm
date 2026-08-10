@@ -13,53 +13,70 @@ declare(strict_types=1);
 
 namespace App\Domain;
 
+use DateTimeImmutable;
 use OutOfBoundsException;
 
 /**
- * Instance d'une entité définie par métadonnées : une identité (absente tant que non persistée)
- * et un sac de valeurs indexé par nom de champ.
+ * Instance d'une entité définie par métadonnées : une identité, des attributs système et un sac
+ * de valeurs **métier** indexé par nom de champ.
  *
- * Volontairement « bête » : il ignore son EntityDefinition, la distinction champ système / métier
- * et jusqu'à son nom d'entité. C'est le repository, qui détient les métadonnées, qui valide et
- * applique la politique des champs système. Zéro dépendance framework.
+ * Les deux mondes sont séparés (ADR n°19). `values()` ne contient que du métier — ce qu'une
+ * `EntityDefinition` sait valider et ce qu'un formulaire piloté par métadonnées sait afficher.
+ * Les attributs système ont chacun leur accesseur typé : ils ne se déclarent pas, ne se
+ * renomment pas, et ne doivent jamais transiter par `set()`.
  *
- * *Entity* mutable (pas Value Object) : identité stable, valeurs modifiables via `set()`. Il retient
- * son état d'origine (`$original`) pour répondre `changes()` — les champs modifiés depuis le
- * chargement, socle du dirty-tracking (UPDATE minimal, futurs events « champ X a changé »).
+ * Ne connaît toujours ni son `EntityDefinition` ni son nom d'entité : c'est la définition qui
+ * sait valider un enregistrement, pas l'inverse. Zéro dépendance framework.
+ *
+ * *Entity* mutable : identité stable, valeurs modifiables. Retient son état d'origine pour
+ * répondre `changes()` — socle du dirty-tracking (UPDATE minimal, futurs events « champ X a
+ * changé »). `owner_id` est le seul attribut système mutable : la réassignation d'un
+ * enregistrement est une opération courante, son suivi est donc distinct (`ownerChanged()`).
  */
 final class Record
 {
     /**
-     * @param array<string, mixed> $values   état courant
+     * @param array<string, mixed> $values   état courant (métier)
      * @param array<string, mixed> $original état au chargement (vide pour un enregistrement neuf)
      */
     private function __construct(
         public readonly ?int $id,
         private array $values,
-        private array $original,
+        private readonly array $original,
+        public readonly ?DateTimeImmutable $createdAt,
+        public readonly ?DateTimeImmutable $updatedAt,
+        public readonly ?int $createdById,
+        private ?int $ownerId,
+        private readonly ?int $originalOwnerId,
     ) {
     }
 
     /**
-     * Enregistrement neuf, pas encore persisté (sans identité). L'id et les champs système (dates,
-     * propriété) sont posés par le repository à l'écriture. Aucun état d'origine : tout est « neuf ».
+     * Enregistrement neuf, pas encore persisté. Les horodatages et le créateur sont posés par le
+     * repository à l'écriture ; le responsable peut l'être ici via `assignOwner()`.
      *
-     * @param array<string, mixed> $values
+     * @param array<string, mixed> $values valeurs métier
      */
     public static function new(array $values): self
     {
-        return new self(null, $values, []);
+        return new self(null, $values, [], null, null, null, null, null);
     }
 
     /**
-     * Enregistrement rechargé depuis la persistance : identité connue, valeurs telles que lues
-     * (métier et système confondus). L'origine = l'état chargé → propre, `changes()` vide.
+     * Enregistrement rechargé depuis la persistance : identité connue, attributs système lus tels
+     * quels. L'origine = l'état chargé → propre, `changes()` vide.
      *
-     * @param array<string, mixed> $values
+     * @param array<string, mixed> $values valeurs métier uniquement
      */
-    public static function persisted(int $id, array $values): self
-    {
-        return new self($id, $values, $values);
+    public static function persisted(
+        int $id,
+        array $values,
+        ?DateTimeImmutable $createdAt = null,
+        ?DateTimeImmutable $updatedAt = null,
+        ?int $ownerId = null,
+        ?int $createdById = null,
+    ): self {
+        return new self($id, $values, $values, $createdAt, $updatedAt, $createdById, $ownerId, $ownerId);
     }
 
     public function has(string $field): bool
@@ -76,16 +93,36 @@ final class Record
         return $this->values[$field];
     }
 
-    /** Modifie une valeur (mutation d'entité). L'identité et l'état d'origine ne bougent pas. */
+    /** Modifie une valeur métier. L'identité, les attributs système et l'origine ne bougent pas. */
     public function set(string $field, mixed $value): void
     {
         $this->values[$field] = $value;
     }
 
     /**
-     * Champs modifiés depuis le chargement : ceux dont la valeur courante diffère de l'origine.
-     * Comparaison par valeur via `<=>` (spaceship, 0 = égal) — deux dates égales mais d'instances
-     * distinctes ne comptent pas comme un changement, sans connaître les types base.
+     * Responsable assigné — base du niveau ACL `own`. `null` signifie **invisible**, jamais
+     * « visible par tous » (ADR n°16).
+     */
+    public function ownerId(): ?int
+    {
+        return $this->ownerId;
+    }
+
+    public function assignOwner(?int $ownerId): void
+    {
+        $this->ownerId = $ownerId;
+    }
+
+    /** Suivi à part de `changes()` : une réassignation seule doit déclencher l'écriture. */
+    public function ownerChanged(): bool
+    {
+        return $this->ownerId !== $this->originalOwnerId;
+    }
+
+    /**
+     * Champs **métier** modifiés depuis le chargement. Comparaison par valeur via `<=>` — deux
+     * dates égales mais d'instances distinctes ne comptent pas comme un changement, sans avoir
+     * à connaître les types base.
      *
      * @return array<string, mixed> nom → nouvelle valeur
      */
@@ -101,7 +138,7 @@ final class Record
         return $changes;
     }
 
-    /** @return array<string, mixed> */
+    /** @return array<string, mixed> valeurs métier uniquement */
     public function values(): array
     {
         return $this->values;

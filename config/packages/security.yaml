@@ -1,37 +1,39 @@
 security:
-    # https://symfony.com/doc/current/security.html#registering-the-user-hashing-passwords
     password_hashers:
         Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
 
-    # https://symfony.com/doc/current/security.html#loading-the-user-the-user-provider
     providers:
-        users_in_memory: { memory: null }
+        # Les comptes viennent de la base (Doctrine ORM) ; l'e-mail sert d'identifiant.
+        app_users:
+            entity:
+                class: App\Infrastructure\Persistence\Entity\User
+                property: email
 
     firewalls:
         dev:
-            # Ensure dev tools and static assets are always allowed
             pattern: ^/(_profiler|_wdt|assets|build)/
             security: false
         main:
             lazy: true
-            provider: users_in_memory
+            provider: app_users
+            # Refuse les comptes désactivés — sans lui, `isActive` n'aurait aucun effet.
+            user_checker: App\Http\Security\UserChecker
+            custom_authenticator: App\Http\Security\LoginFormAuthenticator
+            logout:
+                path: logout
+                target: login
 
-            # Activate different ways to authenticate:
-            # https://symfony.com/doc/current/security.html#the-firewall
-
-            # https://symfony.com/doc/current/security/impersonating_user.html
-            # switch_user: true
-
-    # Note: Only the *first* matching rule is applied
+    # Verrouillage global : tout exige un compte connecté, sauf la page de connexion elle-même.
+    # Poser la règle maintenant évite que chaque contrôleur écrit ensuite ait à supposer un
+    # utilisateur absent — en aval, `getUser()` est toujours renseigné.
     access_control:
-        # - { path: ^/admin, roles: ROLE_ADMIN }
-        # - { path: ^/profile, roles: ROLE_USER }
+        - { path: ^/login$, roles: PUBLIC_ACCESS }
+        - { path: ^/, roles: ROLE_USER }
 
 when@test:
     security:
         password_hashers:
-            # Password hashers are resource-intensive by design to ensure security.
-            # In tests, it's safe to reduce their cost to improve performance.
+            # Coûteux par conception : abaissé en test pour ne pas ralentir la suite.
             Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface:
                 algorithm: auto
                 cost: 4 # Lowest possible value for bcrypt

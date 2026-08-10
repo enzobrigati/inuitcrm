@@ -45,6 +45,13 @@ worker: ## Worker Messenger (async)
 migrate: ## Applique les migrations Doctrine
 	$(SF) doctrine:migrations:migrate --no-interaction
 
+# Les tables « e_* » portent des FK vers `users` : sans les tables techniques, le rebuild
+# échoue (SQLSTATE 42P01). Les migrations passent donc AVANT tout rebuild, y compris en test.
+.PHONY: db-test
+db-test: ## Prépare la base de test (création + migrations)
+	$(SF) doctrine:database:create --if-not-exists --env=test
+	$(SF) doctrine:migrations:migrate --no-interaction --env=test
+
 .PHONY: cc
 cc: ## Vide le cache
 	$(SF) cache:clear
@@ -64,7 +71,7 @@ stan: ## PHPStan (niveau max)
 	vendor/bin/phpstan analyse --no-progress
 
 .PHONY: test
-test: ## PHPUnit
+test: db-test ## PHPUnit (prépare la base de test au préalable)
 	bin/phpunit
 
 .PHONY: qa

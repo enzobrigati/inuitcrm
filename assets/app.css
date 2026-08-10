@@ -5,19 +5,19 @@
 @plugin "@iconify/tailwind4";
 
 
-/* Primitives — bleu institutionnel. Seul endroit où régler le bleu. */
+/* Primitives — orange de marque. Seul endroit où régler l'orange. */
 @theme {
-    --color-brand-50:  #eff5fc;
-    --color-brand-100: #dbe8f6;
-    --color-brand-200: #bcd4ee;
-    --color-brand-300: #8fb6e2;
-    --color-brand-400: #5b91d2;
-    --color-brand-500: #3672bf;
-    --color-brand-600: #245aa6;
-    --color-brand-700: #1f4a87;
-    --color-brand-800: #1d3f6f;
-    --color-brand-900: #1c375d;
-    --color-brand-950: #13233d;
+    --color-brand-50:  #fff7ed;
+    --color-brand-100: #ffedd5;
+    --color-brand-200: #fed7aa;
+    --color-brand-300: #fdba74;
+    --color-brand-400: #fb923c;
+    --color-brand-500: #f97316;
+    --color-brand-600: #ea580c;
+    --color-brand-700: #c2410c;
+    --color-brand-800: #9a3412;
+    --color-brand-900: #7c2d12;
+    --color-brand-950: #431407;
 }
 
 /* Tokens sémantiques (thème clair) — les templates n'utilisent que ces rôles.
@@ -25,27 +25,31 @@
 :root {
     /* surfaces */
     --surface:          var(--color-white);
-    --surface-muted:    var(--color-slate-50);
-    --surface-sunken:   var(--color-slate-100);
-    /* bordures (fines, institutionnelles) */
-    --border:           var(--color-slate-200);
-    --border-strong:    var(--color-slate-300);
-    /* texte */
-    --fg:               var(--color-slate-900);
-    --fg-muted:         var(--color-slate-500);
-    --fg-subtle:        var(--color-slate-400);
-    /* primaire (bleu institutionnel) */
-    --primary:          var(--color-brand-600);
-    --primary-hover:    var(--color-brand-700);
+    --surface-muted:    var(--color-neutral-50);
+    --surface-sunken:   var(--color-neutral-100);
+    /* bordures */
+    --border:           var(--color-neutral-200);
+    --border-strong:    var(--color-neutral-300);
+    /* texte — gris neutre très foncé plutôt que noir pur */
+    --fg:               var(--color-neutral-900);
+    --fg-muted:         var(--color-neutral-500);
+    --fg-subtle:        var(--color-neutral-400);
+    /* primaire (orange). Volontairement au cran 700 et non 600 : c'est le premier assez
+       sombre pour porter du blanc à 4,5:1 (5,1:1 ici, contre 3,6:1 pour le 600). Le survol
+       assombrit encore, donc le contraste ne fait que monter. Les crans clairs (400-500)
+       restent disponibles pour de l'accent non textuel. */
+    --primary:          var(--color-brand-700);
+    --primary-hover:    var(--color-brand-800);
     --primary-contrast: var(--color-white);
     --primary-subtle:   var(--color-brand-50);
-    --primary-subtle-fg: var(--color-brand-700);
+    --primary-subtle-fg: var(--color-brand-800);
     /* danger (formulaires : hx-status:422) */
     --danger:           var(--color-red-600);
     --danger-subtle:    var(--color-red-50);
     --danger-subtle-fg: var(--color-red-700);
-    /* anneau de focus */
-    --ring:             var(--color-brand-500);
+    /* anneau de focus — élément d'interface, 3:1 suffit : le 600 le rend plus visible
+       que le primaire sans se confondre avec lui. */
+    --ring:             var(--color-brand-600);
 }
 
 /* Pont → utilitaires Tailwind. `inline` fait émettre var(--…), d'où la bascule

@@ -32,7 +32,10 @@ use Doctrine\DBAL\Types\Types;
 final class SchemaFactory
 {
     /** Noms réservés au moteur : un champ métier ne peut pas les réutiliser. */
-    private const array SYSTEM_COLUMNS = ['id', 'created_at', 'updated_at', 'owner_id', 'team_id'];
+    private const array SYSTEM_COLUMNS = ['id', 'created_at', 'updated_at', 'owner_id', 'created_by_id', 'team_id'];
+
+    /** Table des comptes (Doctrine ORM, hors périmètre du rebuild) référencée par l'ACL. */
+    private const string USERS_TABLE = 'users';
 
     public function __construct(
         private readonly TableNaming $tableNaming,
@@ -84,8 +87,14 @@ final class SchemaFactory
     }
 
     /**
-     * Colonnes présentes sur chaque entité : identité, horodatage, et propriété (owner/team)
-     * sur laquelle l'ACL filtrera. Pas de FK vers users/teams : ce modèle n'existe pas encore.
+     * Colonnes présentes sur chaque entité : identité, horodatage, responsable et créateur.
+     *
+     * `owner_id` = responsable **assigné** (base du niveau ACL `own`), `created_by_id` purement
+     * informatif — aucun pouvoir sur la visibilité (ADR n°13). Nullable tous les deux, mais un
+     * `owner_id` vide signifie **invisible**, jamais « public » (ADR n°16).
+     *
+     * `team_id` est en sursis : le partage par équipe passera par une table satellite
+     * `e_<entity>__teams`. Conservée sans FK jusqu'à ce remplacement, personne ne la lit.
      */
     private function addSystemColumns(Table $table): void
     {
@@ -93,13 +102,24 @@ final class SchemaFactory
         $table->addColumn('created_at', Types::DATETIMETZ_IMMUTABLE);
         $table->addColumn('updated_at', Types::DATETIMETZ_IMMUTABLE);
         $table->addColumn('owner_id', Types::BIGINT, ['notnull' => false]);
+        $table->addColumn('created_by_id', Types::BIGINT, ['notnull' => false]);
         $table->addColumn('team_id', Types::BIGINT, ['notnull' => false]);
 
         $table->addPrimaryKeyConstraint(
             PrimaryKeyConstraint::editor()->setUnquotedColumnNames('id')->create(),
         );
+
+        // Index explicite sur owner_id : c'est la colonne du filtre ACL. created_by_id en reçoit
+        // un implicitement — DBAL indexe toute colonne portant une FK si rien ne la couvre déjà.
         $table->addIndex(['owner_id']);
         $table->addIndex(['team_id']);
+
+        // `ON DELETE` laissé au défaut Postgres (NO ACTION) : le préciser ferait diverger le
+        // schéma cible de l'introspection, qui ne rapporte pas les valeurs par défaut — et le
+        // rebuild cesserait d'être idempotent. Un compte référencé ne se supprime pas, il se
+        // désactive (ADR n°13).
+        $table->addForeignKeyConstraint(self::USERS_TABLE, ['owner_id'], ['id']);
+        $table->addForeignKeyConstraint(self::USERS_TABLE, ['created_by_id'], ['id']);
     }
 
     private function columnType(FieldType $type): string

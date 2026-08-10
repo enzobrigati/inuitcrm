@@ -38,8 +38,15 @@ Juste assez de moteur de métadonnées pour porter **une** entité. Ne pas gén�
       et garde-fou vérifiés contre Postgres réel. *Reste (optionnel) : test d'intégration automatisé.*
 - [ ] **Couche repository pilotée par métadonnées** (DBAL) : lire/écrire un enregistrement +
       lister avec filtres, **sans classe d'entité écrite à la main**.
+- [x] **`User` / `Team` / authentification** (Doctrine ORM, tables techniques hors périmètre `e_*`) :
+      **prérequis dur** de l'ACL — sans utilisateur courant, pas de niveau `own` à écrire ni à tester.
+      Pas d'écran d'administration : amorçage par `crm:user:create`. `Role` (ACL) reporté : il ne change
+      pas la *forme* de la requête, seulement le niveau qu'on lui passe. Cf. **ADR n°17-18, 20**.
+      *Reste : `CurrentActor` (utilisateur courant injecté) pour qu'`insert()` renseigne
+      `owner_id` / `created_by_id`.*
 - [ ] **ACL minimale** : record-level `own`/`team`/`all` injectée dans la requête de liste
-      (même si un seul niveau est réellement branché au début).
+      (même si un seul niveau est réellement branché au début). Filtre écrit comme **disjonction
+      extensible** de sources d'accès — seule partie non rétro-fittable (ADR n°14).
 
 ## Phase 2 — Le vertical slice `Visite guidée`
 

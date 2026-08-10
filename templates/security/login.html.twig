@@ -1,0 +1,39 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Connexion{% endblock %}
+
+{% block body %}
+    <main class="flex min-h-screen items-center justify-center px-4 py-12">
+        <div class="w-full max-w-sm">
+            <h1 class="text-center text-2xl font-semibold tracking-tight text-fg">CRM</h1>
+            <p class="mt-1 text-center text-sm text-fg-muted">Connectez-vous pour continuer</p>
+
+            <form method="post" class="mt-8 rounded-lg border border-border bg-surface p-6 shadow-sm">
+                {% if error %}
+                    <p class="mb-4 rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger-subtle-fg" role="alert">
+                        {{ error.messageKey|trans(error.messageData, 'security') }}
+                    </p>
+                {% endif %}
+
+                {# Formulaire écrit à la main (pas de FormType) : les classes reprennent
+                   celles du thème pour rester cohérentes avec le reste de l'application. #}
+                <label for="email" class="mb-1 block text-sm font-medium text-fg">Adresse e-mail</label>
+                <input type="email" name="email" id="email" value="{{ last_username }}"
+                       autocomplete="email" required autofocus
+                       class="mt-1 block w-full rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-fg shadow-sm transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring">
+
+                <label for="password" class="mt-4 mb-1 block text-sm font-medium text-fg">Mot de passe</label>
+                <input type="password" name="password" id="password"
+                       autocomplete="current-password" required
+                       class="mt-1 block w-full rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-fg shadow-sm transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring">
+
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+
+                <button type="submit"
+                        class="mt-6 inline-flex w-full items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-contrast transition-colors hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2">
+                    Se connecter
+                </button>
+            </form>
+        </div>
+    </main>
+{% endblock %}

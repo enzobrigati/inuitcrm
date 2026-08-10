@@ -111,7 +111,9 @@ symfony console messenger:consume async -vv   # worker (sur l'hôte en dev)
 
 # Symfony
 bin/console cache:clear
-bin/console doctrine:migrations:migrate
+bin/console doctrine:migrations:migrate   # tables techniques (users, teams, messenger)
+bin/console crm:rebuild [--dry-run] [--force]   # entités dynamiques — TOUJOURS après migrate
+composer db:test    # prépare la base de test (création + migrations) ; make db-test
 
 # Qualité
 composer cs         # PHP-CS-Fixer (dry-run + diff)

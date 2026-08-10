@@ -1,0 +1,146 @@
+{# Thème de formulaire du projet : reprend `tailwind_2_layout` en remplaçant ses couleurs
+   Tailwind brutes (text-gray-800, border-red-700…) par les tokens sémantiques d'app.css.
+
+   Les deux `use` sont nécessaires et l'ordre compte : `use` n'est pas transitif pour
+   `parent()`, introuvable sinon dans les blocs que tailwind_2_layout ne redéfinit pas
+   (textarea, date, boutons…). Le dernier importé gagne sur les blocs communs.
+
+   `|default` partout : un bloc plus spécifique ayant déjà posé `widget_class` ne doit pas
+   être écrasé par `widget_attributes`. #}
+{% use 'form_div_layout.html.twig' %}
+{% use 'tailwind_2_layout.html.twig' %}
+
+{%- block form_row -%}
+    {%- set row_class = row_class|default('mb-4') -%}
+    {{- parent() -}}
+{%- endblock -%}
+
+{%- block form_label -%}
+    {%- set label_class = label_class|default('mb-1 block text-sm font-medium text-fg') -%}
+    {{- parent() -}}
+{%- endblock -%}
+
+{%- block form_help -%}
+    {%- set help_class = help_class|default('mt-1 text-xs text-fg-subtle') -%}
+    {{- parent() -}}
+{%- endblock -%}
+
+{# Erreurs du formulaire lui-même (CSRF, contraintes de classe) en bandeau ; erreurs de
+   champ en liste discrète sous le champ. #}
+{%- block form_errors -%}
+    {%- if errors|length > 0 -%}
+        <ul class="{{ form is rootform
+            ? 'mb-4 rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger-subtle-fg'
+            : 'mt-1 space-y-0.5 text-xs text-danger' }}"{% if form is rootform %} role="alert"{% endif %}>
+            {%- for error in errors -%}
+                <li id="{{ id ~ '_error' ~ loop.index }}">{{ error.message }}</li>
+            {%- endfor -%}
+        </ul>
+    {%- endif -%}
+{%- endblock -%}
+
+{%- block widget_attributes -%}
+    {%- if type is defined and type == 'hidden' -%}
+        {#- Aucune classe sur les champs cachés. On court-circuite la couche tailwind_2 :
+            `''|default(x)` retombe sur x en Twig, le filtre testant `empty`, pas `defined`. -#}
+        {{- block('widget_attributes', 'form_div_layout.html.twig') -}}
+    {%- else -%}
+        {%- set widget_class = widget_class|default(
+            'mt-1 block w-full rounded-md border border-border bg-surface px-3 py-1.5 '
+            ~ 'text-sm text-fg shadow-sm placeholder:text-fg-subtle transition-colors '
+            ~ 'focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring'
+        ) -%}
+        {%- set widget_errors_class = widget_errors_class|default('border-danger focus:border-danger focus:ring-danger') -%}
+        {%- set widget_disabled_class = widget_disabled_class|default('cursor-not-allowed bg-surface-muted text-fg-muted') -%}
+        {{- parent() -}}
+    {%- endif -%}
+{%- endblock -%}
+
+{%- block textarea_widget -%}
+    {%- set attr = attr|merge({rows: attr.rows|default(4)}) -%}
+    {{- parent() -}}
+{%- endblock -%}
+
+{# `checked:bg-primary` répare l'état coché : @tailwindcss/forms colore la case via
+   `background-color: currentColor` depuis la couche `base`, que `bg-surface` (couche
+   `utilities`) écrase toujours — sans ça, la coche blanche reste invisible. #}
+{%- block checkbox_widget -%}
+    {%- set widget_class = 'size-4 shrink-0 rounded border-border-strong bg-surface text-primary '
+        ~ 'checked:border-primary checked:bg-primary focus:ring-2 focus:ring-ring' -%}
+    {{- parent() -}}
+{%- endblock -%}
+
+{%- block radio_widget -%}
+    {%- set widget_class = 'size-4 shrink-0 border-border-strong bg-surface text-primary '
+        ~ 'checked:border-primary checked:bg-primary focus:ring-2 focus:ring-ring' -%}
+    {{- parent() -}}
+{%- endblock -%}
+
+{# Case seule : on délègue à form_row pour hériter du calcul aria-describedby/aria-invalid
+   de Symfony — le checkbox_row de tailwind_2_layout ne référence que l'aide et perd l'erreur. #}
+{%- block checkbox_row -%}
+    {{- block('form_row') -}}
+{%- endblock -%}
+
+{%- block form_row_render -%}
+    {%- if 'checkbox' in form.vars.block_prefixes -%}
+        <div{% with {attr: row_attr} %}{{ block('attributes') }}{% endwith %}>
+            {{- form_errors(form) -}}
+            <div class="flex items-center gap-2">
+                {{- form_widget(form, widget_attr) -}}
+                {{- form_label(form, null, {label_attr: {class: 'text-sm text-fg'}}) -}}
+            </div>
+            {{- form_help(form) -}}
+        </div>
+    {%- else -%}
+        {{- parent() -}}
+    {%- endif -%}
+{%- endblock -%}
+
+{%- block choice_widget_expanded -%}
+    {%- set attr = attr|merge({class: attr.class|default('mt-1 space-y-1.5')}) -%}
+    <div {{ block('widget_container_attributes') }}>
+        {%- for child in form %}
+            <div class="flex items-center gap-2">
+                {{- form_widget(child) -}}
+                {{- form_label(child, null, {translation_domain: choice_translation_domain, label_attr: {class: 'text-sm text-fg'}}) -}}
+            </div>
+        {% endfor -%}
+    </div>
+{%- endblock -%}
+
+{%- block button_row -%}
+    {%- set row_attr = row_attr|merge({class: row_attr.class|default(row_class|default('mb-4'))}) -%}
+    <div{% with {attr: row_attr} %}{{ block('attributes') }}{% endwith %}>
+        {{- form_widget(form) -}}
+    </div>
+{%- endblock -%}
+
+{# Le socle commun est répété dans les trois blocs : un `{% set %}` au niveau du template
+   ne leur serait pas visible, Symfony rendant chaque bloc avec le contexte du formulaire. #}
+{%- block button_widget -%}
+    {%- set attr = attr|merge({class: attr.class|default(
+        'inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors '
+        ~ 'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 '
+        ~ 'border border-border-strong bg-surface text-fg hover:bg-surface-muted'
+    )}) -%}
+    {{- parent() -}}
+{%- endblock -%}
+
+{%- block submit_widget -%}
+    {%- set attr = attr|merge({class: attr.class|default(
+        'inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors '
+        ~ 'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 '
+        ~ 'bg-primary text-primary-contrast hover:bg-primary-hover'
+    )}) -%}
+    {{- parent() -}}
+{%- endblock -%}
+
+{%- block reset_widget -%}
+    {%- set attr = attr|merge({class: attr.class|default(
+        'inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors '
+        ~ 'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 '
+        ~ 'text-fg-muted hover:bg-surface-muted hover:text-fg'
+    )}) -%}
+    {{- parent() -}}
+{%- endblock -%}

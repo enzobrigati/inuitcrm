@@ -75,5 +75,12 @@ jobs:
           bun install --frozen-lockfile
           bun run build
 
+      # Les tables « e_* » portent des FK vers `users` : le rebuild exigé par les tests
+      # d'intégration échoue si les tables techniques n'existent pas (SQLSTATE 42P01).
+      - name: Prepare test database
+        run: |
+          bin/console doctrine:database:create --if-not-exists --env=test
+          bin/console doctrine:migrations:migrate --no-interaction --env=test
+
       - name: Tests (PHPUnit)
         run: bin/phpunit

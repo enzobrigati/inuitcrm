@@ -6,6 +6,12 @@ doctrine:
         # either here or in the DATABASE_URL env var (see .env file)
         #server_version: '16'
 
+        # Étanchéité des deux moteurs de schéma (ADR n°18). Les tables « e_* » appartiennent au
+        # rebuild, pas à l'ORM : sans ce filtre, l'ORM ne les voyant dans aucun mapping conclut
+        # qu'elles sont de trop et génère « DROP TABLE e_visite ». Symétrique du filtre que
+        # SchemaRebuilder applique à son introspection.
+        schema_filter: ~^(?!e_)~
+
         profiling_collect_backtrace: '%kernel.debug%'
     orm:
         validate_xml_mapping: true

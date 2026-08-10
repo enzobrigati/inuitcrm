@@ -19,6 +19,7 @@ use App\Domain\Metadata\Exception\InvalidRecord;
 use App\Domain\Metadata\Exception\UnknownEntity;
 use App\Domain\Record;
 use App\Infrastructure\Persistence\Schema\SchemaFactory;
+use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Types\Exception\TypesException;
@@ -33,14 +34,14 @@ use UnexpectedValueException;
  * La conversion des valeurs réutilise la `Table` cible de `SchemaFactory` : on relit avec les
  * types exacts qui ont servi à écrire. Point unique de vérité, aucun mapping parallèle.
  */
-final class EntityRepository
+final readonly class EntityRepository
 {
     public function __construct(
-        private readonly Connection $connection,
-        private readonly MetadataRegistry $registry,
-        private readonly SchemaFactory $schemaFactory,
-        private readonly TableNaming $tableNaming,
-        private readonly ClockInterface $clock,
+        private Connection $connection,
+        private MetadataRegistry $registry,
+        private SchemaFactory $schemaFactory,
+        private TableNaming $tableNaming,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -74,14 +75,21 @@ final class EntityRepository
         }
 
         $definition = $this->definition($entity);
-        $this->validate($definition, $record);
+        $definition->validate($record);
 
         $table = $this->schemaFactory->table($definition);
         $now = $this->clock->now();
 
-        // Colonnes écrites : timestamps système + valeurs métier (déjà validées → clés connues,
-        // requis présents). Jamais `id` (identity) ; owner/team omis → NULL (ACL à venir).
-        $write = ['created_at' => $now, 'updated_at' => $now, ...$record->values()];
+        // Colonnes écrites : attributs système + valeurs métier (déjà validées → clés connues,
+        // requis présents). Jamais `id` (identity). `created_by_id` reste NULL faute d'acteur
+        // courant : à brancher avec l'authentification. `owner_id` vient de l'enregistrement —
+        // vide, il le rendra *invisible* dès que le filtre ACL existera (ADR n°16).
+        $write = [
+            'created_at' => $now,
+            'updated_at' => $now,
+            'owner_id' => $record->ownerId(),
+            ...$record->values(),
+        ];
 
         $columns = [];
         $placeholders = [];
@@ -130,16 +138,23 @@ final class EntityRepository
         $definition = $this->definition($entity);
 
         $changes = $record->changes();
-        if ([] === $changes) {
+        $ownerChanged = $record->ownerChanged();
+
+        if ([] === $changes && !$ownerChanged) {
             return $record; // rien de modifié → aucune écriture
         }
 
-        $this->validateChanges($definition, $changes);
+        $definition->validateChanges($changes);
 
         $table = $this->schemaFactory->table($definition);
 
-        // N'écrit que les champs modifiés + updated_at ; created_at ne bouge pas.
+        // N'écrit que les champs modifiés + updated_at ; created_at ne bouge pas. Une
+        // réassignation seule (sans changement métier) suffit à déclencher l'écriture.
         $write = [...$changes, 'updated_at' => $this->clock->now()];
+
+        if ($ownerChanged) {
+            $write['owner_id'] = $record->ownerId();
+        }
 
         $assignments = [];
         $params = [];
@@ -175,56 +190,9 @@ final class EntityRepository
     }
 
     /**
-     * Vérifie que le sac de valeurs respecte le contrat de l'entité : aucune clé inconnue (typo ou
-     * colonne système faufilée), et chaque champ `NOT NULL` présent et non nul.
-     *
-     * @throws InvalidRecord
-     */
-    private function validate(EntityDefinition $definition, Record $record): void
-    {
-        foreach (array_keys($record->values()) as $key) {
-            if (null === $definition->field($key)) {
-                throw InvalidRecord::unknownField($definition->name, $key);
-            }
-        }
-
-        foreach ($definition->fields() as $field) {
-            if ($field->nullable) {
-                continue;
-            }
-
-            if (!$record->has($field->name) || null === $record->get($field->name)) {
-                throw InvalidRecord::missingRequiredField($definition->name, $field->name);
-            }
-        }
-    }
-
-    /**
-     * Valide les champs modifiés d'un update : chaque clé est un champ métier connu, et aucun champ
-     * `NOT NULL` n'est ramené à null.
-     *
-     * @param array<string, mixed> $changes
-     *
-     * @throws InvalidRecord
-     */
-    private function validateChanges(EntityDefinition $definition, array $changes): void
-    {
-        foreach ($changes as $field => $value) {
-            $definitionField = $definition->field($field);
-            if (null === $definitionField) {
-                throw InvalidRecord::unknownField($definition->name, $field);
-            }
-
-            if (!$definitionField->nullable && null === $value) {
-                throw InvalidRecord::missingRequiredField($definition->name, $field);
-            }
-        }
-    }
-
-    /**
-     * Transforme une ligne brute (valeurs pilote) en Record typé : chaque colonne est convertie
-     * par son `Type` DBAL, tel que défini dans la table cible. L'`id` devient l'identité ; le reste
-     * (système + métier) peuple le sac de valeurs.
+     * Transforme une ligne brute en `Record` typé : chaque colonne est convertie par le `Type`
+     * DBAL de la table cible. Le tri métier/système se fait **par les métadonnées** — est métier
+     * ce que la définition déclare, système tout le reste (ADR n°19).
      *
      * @param array<string, mixed> $row
      */
@@ -233,19 +201,56 @@ final class EntityRepository
         $table = $this->schemaFactory->table($definition);
         $platform = $this->connection->getDatabasePlatform();
 
-        $values = [];
+        $converted = [];
         foreach ($row as $column => $rawValue) {
-            $values[$column] = $table->getColumn($column)->getType()->convertToPHPValue($rawValue, $platform);
+            $converted[$column] = $table->getColumn($column)->getType()->convertToPHPValue($rawValue, $platform);
         }
 
-        $id = $values['id'];
-        if (!\is_int($id)) {
-            // La colonne `id` est un BIGINT converti par DBAL : entier tant qu'il tient dans un int PHP.
-            throw new UnexpectedValueException(\sprintf('Identité attendue entière, obtenu %s.', get_debug_type($id)));
+        return Record::persisted(
+            id: self::requireInt($converted, 'id'),
+            values: array_intersect_key($converted, $definition->fields()),
+            createdAt: self::nullableDateTime($converted, 'created_at'),
+            updatedAt: self::nullableDateTime($converted, 'updated_at'),
+            ownerId: self::nullableInt($converted, 'owner_id'),
+            createdById: self::nullableInt($converted, 'created_by_id'),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private static function requireInt(array $row, string $column): int
+    {
+        $value = $row[$column] ?? null;
+        if (!\is_int($value)) {
+            // BIGINT converti par DBAL : entier tant qu'il tient dans un int PHP.
+            throw new UnexpectedValueException(\sprintf('Colonne "%s" attendue entière, obtenu %s.', $column, get_debug_type($value)));
         }
 
-        unset($values['id']);
+        return $value;
+    }
 
-        return Record::persisted($id, $values);
+    /**
+     * @param array<string, mixed> $row
+     */
+    private static function nullableInt(array $row, string $column): ?int
+    {
+        $value = $row[$column] ?? null;
+
+        return null === $value ? null : self::requireInt($row, $column);
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private static function nullableDateTime(array $row, string $column): ?DateTimeImmutable
+    {
+        $value = $row[$column] ?? null;
+
+        if (null !== $value && !$value instanceof DateTimeImmutable) {
+            throw new UnexpectedValueException(\sprintf('Colonne "%s" attendue horodatée, obtenu %s.', $column, get_debug_type($value)));
+        }
+
+        return $value;
     }
 }

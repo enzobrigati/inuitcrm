@@ -33,10 +33,23 @@ final class SchemaFactoryTest extends TestCase
 
         $table = $schema->getTable('e_visite');
 
-        self::assertCount(9, $table->getColumns()); // 5 système + 4 métier
-        foreach (['id', 'created_at', 'updated_at', 'owner_id', 'team_id', 'date', 'capacite', 'langue', 'tarif'] as $column) {
+        self::assertCount(10, $table->getColumns()); // 6 système + 4 métier
+        foreach (['id', 'created_at', 'updated_at', 'owner_id', 'created_by_id', 'team_id', 'date', 'capacite', 'langue', 'tarif'] as $column) {
             self::assertTrue($table->hasColumn($column), "colonne manquante : {$column}");
         }
+    }
+
+    public function testReferencesUsersTableFromAclColumns(): void
+    {
+        $table = $this->factory()->createSchema([$this->visite()])->getTable('e_visite');
+
+        $referenced = array_map(
+            static fn ($fk): string => $fk->getReferencedTableName()->getUnqualifiedName()->getValue(),
+            $table->getForeignKeys(),
+        );
+
+        // FK vers une table hors périmètre « e_ » : vérifié inoffensif pour le rebuild (ADR n°13).
+        self::assertSame(['users', 'users'], array_values($referenced));
     }
 
     public function testMapsFieldTypesToColumnTypes(): void

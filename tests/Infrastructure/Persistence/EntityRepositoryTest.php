@@ -77,7 +77,12 @@ final class EntityRepositoryTest extends KernelTestCase
         self::assertSame('2026-07-01', $date->format('Y-m-d'));
     }
 
-    public function testHydrationPromotesIdAndKeepsSystemColumns(): void
+    /**
+     * Le sac de valeurs ne porte que du métier ; les attributs système ont leurs accesseurs
+     * typés (ADR n°19). Un formulaire piloté par métadonnées peut donc afficher `values()`
+     * sans filtrer, et la validation n'a aucune colonne système à écarter.
+     */
+    public function testHydrationSeparatesBusinessValuesFromSystemAttributes(): void
     {
         $idRaw = $this->connection->fetchOne(
             "INSERT INTO e_visite (created_at, updated_at, date, capacite, langue)
@@ -89,10 +94,71 @@ final class EntityRepositoryTest extends KernelTestCase
         $record = $this->repository->find('visite', $id);
 
         self::assertNotNull($record);
-        self::assertFalse($record->has('id'));          // l'id est promu en identité, hors du sac
-        self::assertTrue($record->has('created_at'));   // colonne système : dans le sac (modèle A)
-        self::assertTrue($record->has('tarif'));        // nullable non renseigné : présent, à null
+        self::assertSame($id, $record->id);
+        self::assertSame(['date', 'capacite', 'langue', 'tarif'], array_keys($record->values()));
+
+        self::assertFalse($record->has('id'));
+        self::assertFalse($record->has('created_at'));
+        self::assertFalse($record->has('owner_id'));
+
+        self::assertInstanceOf(DateTimeImmutable::class, $record->createdAt);
+        self::assertInstanceOf(DateTimeImmutable::class, $record->updatedAt);
+        self::assertNull($record->ownerId());   // aucun acteur courant branché
+        self::assertNull($record->createdById);
+
+        self::assertTrue($record->has('tarif')); // nullable non renseigné : présent, à null
         self::assertNull($record->get('tarif'));
+    }
+
+    public function testAssignedOwnerIsPersistedAndReloaded(): void
+    {
+        $record = Record::new([
+            'date' => new DateTimeImmutable('2026-09-01'),
+            'capacite' => 12,
+            'langue' => 'fr',
+        ]);
+        $record->assignOwner($this->existingUserId());
+
+        $saved = $this->repository->insert('visite', $record);
+
+        self::assertNotNull($saved->id);
+        self::assertSame($record->ownerId(), $saved->ownerId());
+        self::assertFalse($saved->ownerChanged()); // rechargé → propre
+    }
+
+    /**
+     * Une réassignation seule doit écrire, alors qu'aucune valeur métier n'a changé.
+     */
+    public function testReassignmentAloneTriggersUpdate(): void
+    {
+        $saved = $this->repository->insert('visite', Record::new([
+            'date' => new DateTimeImmutable('2026-09-02'),
+            'capacite' => 8,
+            'langue' => 'de',
+        ]));
+
+        self::assertNull($saved->ownerId());
+        $ownerId = $this->existingUserId();
+        $saved->assignOwner($ownerId);
+
+        self::assertSame([], $saved->changes()); // rien de métier
+        self::assertTrue($saved->ownerChanged());
+
+        $updated = $this->repository->update('visite', $saved);
+
+        self::assertSame($ownerId, $updated->ownerId());
+    }
+
+    /** `owner_id` porte une FK vers `users` : il faut un compte réel (ADR n°13). */
+    private function existingUserId(): int
+    {
+        $id = $this->connection->fetchOne(
+            "INSERT INTO users (email, roles, password, first_name, last_name)
+             VALUES ('owner@example.test', '[]', 'x', 'A', 'B') RETURNING id",
+        );
+        self::assertIsNumeric($id);
+
+        return (int) $id;
     }
 
     public function testFindReturnsNullWhenAbsent(): void
@@ -121,13 +187,13 @@ final class EntityRepositoryTest extends KernelTestCase
         self::assertSame(25, $saved->get('capacite'));
         self::assertSame(3000, $saved->get('tarif'));
 
-        $created = $saved->get('created_at');
-        self::assertInstanceOf(DateTimeImmutable::class, $created); // horodaté à l'insertion
+        self::assertInstanceOf(DateTimeImmutable::class, $saved->createdAt); // horodaté à l'insertion
 
         // Relecture indépendante → strictement identique (RETURNING * ≡ find).
         $reloaded = $this->repository->find('visite', $saved->id);
         self::assertNotNull($reloaded);
         self::assertEquals($saved->values(), $reloaded->values());
+        self::assertEquals($saved->createdAt, $reloaded->createdAt);
     }
 
     public function testInsertStoresOmittedNullableAsNull(): void
