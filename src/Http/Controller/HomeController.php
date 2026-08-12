@@ -13,15 +13,25 @@ declare(strict_types=1);
 
 namespace App\Http\Controller;
 
+use App\Application\Metadata\MetadataRegistry;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 final class HomeController extends AbstractController
 {
+    public function __construct(
+        private readonly MetadataRegistry $registry,
+    ) {
+    }
+
     #[Route('/', name: 'home', methods: ['GET'])]
     public function index(): Response
     {
-        return $this->render('home/index.html.twig');
+        // Les entités disponibles viennent du registre : rien n'est écrit en dur, un module qui
+        // en livre une nouvelle la voit apparaître ici. Préfiguration de la future navigation.
+        return $this->render('home/index.html.twig', [
+            'entities' => array_keys($this->registry->entities()),
+        ]);
     }
 }

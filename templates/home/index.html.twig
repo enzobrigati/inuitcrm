@@ -16,5 +16,20 @@
             Plateforme metadata-first sur Symfony 8.1. Stack front câblée&nbsp;:
             <span x-show="ready" class="font-medium text-slate-900">Tailwind v4 · HTMX · Alpine · Iconify</span>.
         </p>
+
+        <h2 class="mt-10 text-sm font-semibold uppercase tracking-wide text-fg-muted">Entités</h2>
+        <ul class="mt-3 divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+            {% for entity in entities %}
+                <li>
+                    <a href="{{ path('entity_list', {entity: entity}) }}"
+                       class="flex items-center justify-between px-4 py-3 text-fg hover:bg-surface-muted">
+                        {{ entity }}
+                        <span class="iconify text-fg-subtle" data-icon="lucide:chevron-right"></span>
+                    </a>
+                </li>
+            {% else %}
+                <li class="px-4 py-3 text-fg-muted">Aucune entité déclarée.</li>
+            {% endfor %}
+        </ul>
     </main>
 {% endblock %}

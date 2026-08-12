@@ -17,11 +17,19 @@ use App\Application\Metadata\MetadataRegistry;
 use App\Domain\Metadata\EntityDefinition;
 use App\Domain\Metadata\Exception\InvalidRecord;
 use App\Domain\Metadata\Exception\UnknownEntity;
+use App\Domain\Query\Direction;
+use App\Domain\Query\Exception\InvalidQuery;
+use App\Domain\Query\Operator;
+use App\Domain\Query\RecordQuery;
 use App\Domain\Record;
+use App\Domain\RecordPage;
+use App\Infrastructure\Persistence\Acl\AccessFilter;
 use App\Infrastructure\Persistence\Schema\SchemaFactory;
+use App\Infrastructure\Security\CurrentActor;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Schema\Table;
 use Doctrine\DBAL\Types\Exception\TypesException;
 use Doctrine\DBAL\Types\Type;
 use Psr\Clock\ClockInterface;
@@ -36,13 +44,68 @@ use UnexpectedValueException;
  */
 final readonly class EntityRepository
 {
+    /** Alias de la table interrogée : les sources d'accès en ont besoin pour qualifier leurs colonnes. */
+    private const string ALIAS = 'r';
+
     public function __construct(
         private Connection $connection,
         private MetadataRegistry $registry,
         private SchemaFactory $schemaFactory,
         private TableNaming $tableNaming,
         private ClockInterface $clock,
+        private CurrentActor $actor,
+        private AccessFilter $accessFilter,
     ) {
+    }
+
+    /**
+     * Liste les enregistrements satisfaisant la requête, filtrés par l'ACL, avec le total hors
+     * pagination.
+     *
+     * Le filtre d'accès entre **dans** la requête (ADR n°4) : un post-filtrage en PHP fausserait
+     * le total, décalerait la pagination et ferait transiter des lignes non autorisées.
+     *
+     * @throws InvalidQuery   si un champ cité n'est pas déclaré par l'entité
+     * @throws Exception
+     * @throws TypesException
+     */
+    public function list(string $entity, RecordQuery $query = new RecordQuery()): RecordPage
+    {
+        $definition = $this->definition($entity);
+        $query->validateAgainst($definition);
+
+        $table = $this->schemaFactory->table($definition);
+        $from = \sprintf('%s %s', $this->tableNaming->tableName($definition), self::ALIAS);
+
+        [$where, $params, $types] = $this->conditions($definition, $table, $query);
+
+        $rows = $this->connection->fetchAllAssociative(
+            \sprintf(
+                'SELECT %s FROM %s WHERE %s %s',
+                $this->selection($table, $definition, $query),
+                $from,
+                $where,
+                $this->ordering($query),
+            ),
+            $params,
+            $types,
+        );
+
+        // Total soumis aux mêmes conditions : compter ce qu'on ne peut pas voir le divulguerait.
+        $total = $this->connection->fetchOne(
+            \sprintf('SELECT COUNT(*) FROM %s WHERE %s', $from, $where),
+            $params,
+            $types,
+        );
+
+        if (!is_numeric($total)) {
+            throw new UnexpectedValueException(\sprintf('COUNT(*) attendu numérique, obtenu %s.', get_debug_type($total)));
+        }
+
+        return new RecordPage(
+            array_map(fn (array $row): Record => $this->hydrate($definition, $row), $rows),
+            (int) $total,
+        );
     }
 
     public function find(string $entity, int $id): ?Record
@@ -75,19 +138,26 @@ final readonly class EntityRepository
         }
 
         $definition = $this->definition($entity);
-        $definition->validate($record);
+        $record->validateAgainst($definition);
 
         $table = $this->schemaFactory->table($definition);
         $now = $this->clock->now();
 
         // Colonnes écrites : attributs système + valeurs métier (déjà validées → clés connues,
-        // requis présents). Jamais `id` (identity). `created_by_id` reste NULL faute d'acteur
-        // courant : à brancher avec l'authentification. `owner_id` vient de l'enregistrement —
-        // vide, il le rendra *invisible* dès que le filtre ACL existera (ADR n°16).
+        // requis présents). Jamais `id` (identity).
+        //
+        // Les deux colonnes d'utilisateur n'ont pas la même provenance, et c'est délibéré :
+        // `created_by_id` est de l'**audit**, il vient de l'acteur courant et l'appelant ne peut
+        // pas le dicter ; `owner_id` est une **assignation métier**, donc une décision de la
+        // couche appelante (formulaire, plus tard valeur par défaut d'entité) — le repository ne
+        // lui substitue pas l'acteur courant, ce serait rejouer l'équation créateur = assigné
+        // écartée par l'ADR n°13. Vide, il rend l'enregistrement *invisible* dès que le filtre
+        // ACL existera (ADR n°16).
         $write = [
             'created_at' => $now,
             'updated_at' => $now,
             'owner_id' => $record->ownerId(),
+            'created_by_id' => $this->actor->id(),
             ...$record->values(),
         ];
 
@@ -144,7 +214,7 @@ final readonly class EntityRepository
             return $record; // rien de modifié → aucune écriture
         }
 
-        $definition->validateChanges($changes);
+        $record->validateChangesAgainst($definition);
 
         $table = $this->schemaFactory->table($definition);
 
@@ -187,6 +257,116 @@ final readonly class EntityRepository
     private function definition(string $entity): EntityDefinition
     {
         return $this->registry->entity($entity) ?? throw UnknownEntity::named($entity);
+    }
+
+    /**
+     * Colonnes lues. Sans projection, `*` — comme `find()`. Avec projection, les champs demandés
+     * **plus toutes les colonnes système** : sans `id` ni horodatages, aucun `Record` complet ne
+     * peut être reconstruit.
+     */
+    private function selection(Table $table, EntityDefinition $definition, RecordQuery $query): string
+    {
+        if (null === $query->fields) {
+            return \sprintf('%s.*', self::ALIAS);
+        }
+
+        $columns = [];
+        foreach ($table->getColumns() as $column) {
+            $name = $column->getObjectName()->toString();
+
+            // Est système ce que la définition ne déclare pas (ADR n°19) : aucune liste dupliquée.
+            if (null === $definition->field($name) || \in_array($name, $query->fields, true)) {
+                $columns[] = \sprintf('%s.%s', self::ALIAS, $name);
+            }
+        }
+
+        return implode(', ', $columns);
+    }
+
+    /**
+     * Clause `WHERE` complète : les conditions métier (cumulées en `ET`) puis, toujours, le filtre
+     * d'accès.
+     *
+     * Sémantique `NULL` conservée telle quelle : `Equals` sur `null` devient `IS NULL` (sans quoi
+     * `= NULL` ne rendrait jamais rien), et `NotEquals` sur une valeur exclut aussi les lignes
+     * nulles — SQL considère la comparaison *inconnue*, pas fausse. C'est la même règle qui fonde
+     * l'ADR n°16, on ne la contredit pas ici.
+     *
+     * @return array{string, array<string, mixed>, array<string, string>} SQL, paramètres, types DBAL
+     *
+     * @throws TypesException
+     */
+    private function conditions(EntityDefinition $definition, Table $table, RecordQuery $query): array
+    {
+        $sql = [];
+        $params = [];
+        $types = [];
+
+        foreach ($query->filters as $index => $filter) {
+            $column = \sprintf('%s.%s', self::ALIAS, $filter->field);
+            $parameter = \sprintf('f%d', $index);
+
+            if (null === $filter->value) {
+                $sql[] = \sprintf('%s IS %sNULL', $column, Operator::Equals === $filter->operator ? '' : 'NOT ');
+
+                continue;
+            }
+
+            $sql[] = \sprintf('%s %s :%s', $column, self::comparison($filter->operator), $parameter);
+            $params[$parameter] = $filter->value;
+            $types[$parameter] = Type::lookupName($table->getColumn($filter->field)->getType());
+        }
+
+        $access = $this->accessFilter->condition($definition, self::ALIAS);
+        $sql[] = \sprintf('(%s)', $access->sql);
+
+        return [
+            implode(' AND ', $sql),
+            [...$params, ...$access->parameters],
+            [...$types, ...$access->types],
+        ];
+    }
+
+    private static function comparison(Operator $operator): string
+    {
+        return match ($operator) {
+            Operator::Equals => '=',
+            Operator::NotEquals => '<>',
+            Operator::GreaterThanOrEqual => '>=',
+            Operator::LessThanOrEqual => '<=',
+        };
+    }
+
+    /**
+     * `ORDER BY` puis la tranche.
+     *
+     * `id` clôt toujours le tri, y compris quand l'appelant n'en demande aucun : sans critère
+     * départageant les ex æquo, Postgres ne garantit **aucun** ordre entre eux, et une même ligne
+     * peut apparaître page 1 puis disparaître page 2. Invisible sur trois lignes de test,
+     * systématique en production.
+     *
+     * Limite et décalage sont interpolés et non liés : ce sont des entiers déjà validés par
+     * `RecordQuery`, jamais des chaînes venues de l'extérieur.
+     */
+    private function ordering(RecordQuery $query): string
+    {
+        $order = [];
+        foreach ($query->sort as $sort) {
+            $order[] = \sprintf('%s.%s %s', self::ALIAS, $sort->field, Direction::Desc === $sort->direction ? 'DESC' : 'ASC');
+        }
+        $order[] = \sprintf('%s.id ASC', self::ALIAS);
+
+        $sql = \sprintf('ORDER BY %s', implode(', ', $order));
+
+        if (null !== $query->limit) {
+            $sql .= \sprintf(' LIMIT %d', $query->limit);
+        }
+
+        if (0 !== $query->offset) {
+            $sql .= \sprintf(' OFFSET %d', $query->offset);
+        }
+
+        return $sql;
     }
 
     /**

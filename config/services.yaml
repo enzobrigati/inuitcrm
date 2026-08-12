@@ -19,6 +19,10 @@ services:
         App\Domain\Metadata\MetadataProvider:
             tags: ['crm.metadata_provider']
 
+        # Toute source d'accès rejoint la disjonction du filtre ACL sans rien déclarer (ADR n°14).
+        App\Infrastructure\Persistence\Acl\AccessConstraint:
+            tags: ['crm.access_constraint']
+
     # makes classes in src/ available to be used as services
     # this creates a service per class whose id is the fully-qualified class name
     App\:
@@ -32,8 +36,10 @@ services:
         arguments:
             $providers: !tagged_iterator crm.metadata_provider
 
-    # Pas encore de consommateur applicatif (UI en Phase 2) : sans référence, le compilateur
-    # l'inline et le retire du conteneur. Public → présent et récupérable (tests, analyse) ;
-    # repassera privé quand un contrôleur l'injectera par DI.
-    App\Infrastructure\Persistence\EntityRepository:
-        public: true
+    # Même mécanique pour l'ACL : le filtre ignore d'où viennent ses sources d'accès.
+    App\Infrastructure\Persistence\Acl\AccessFilter:
+        arguments:
+            $constraints: !tagged_iterator crm.access_constraint
+
+    # Injecté par `EntityListController` : le conteneur le garde, les tests le récupèrent via le
+    # conteneur de test. Plus besoin de le rendre public (il l'était faute de consommateur).

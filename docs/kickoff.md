@@ -42,8 +42,8 @@ Juste assez de moteur de métadonnées pour porter **une** entité. Ne pas gén�
       **prérequis dur** de l'ACL — sans utilisateur courant, pas de niveau `own` à écrire ni à tester.
       Pas d'écran d'administration : amorçage par `crm:user:create`. `Role` (ACL) reporté : il ne change
       pas la *forme* de la requête, seulement le niveau qu'on lui passe. Cf. **ADR n°17-18, 20**.
-      *Reste : `CurrentActor` (utilisateur courant injecté) pour qu'`insert()` renseigne
-      `owner_id` / `created_by_id`.*
+      `CurrentActor` branché : `insert()` estampille `created_by_id` (audit) ; `owner_id` reste
+      l'affaire de l'appelant — le repository ne devine jamais l'assignation (**ADR n°21**).
 - [ ] **ACL minimale** : record-level `own`/`team`/`all` injectée dans la requête de liste
       (même si un seul niveau est réellement branché au début). Filtre écrit comme **disjonction
       extensible** de sources d'accès — seule partie non rétro-fittable (ADR n°14).
@@ -55,7 +55,11 @@ L'entité vient d'un **module** (métadonnées versionnées) — **pas** encore 
 - [ ] Métadonnées de `Visite guidée` : `date`, `capacité`, `langue`, `tarif`, relation → `Guide`.
       *Les champs scalaires existent déjà (cobaye `visite` de la Phase 1) ; reste la relation → `Guide` + l'UI.*
 - [ ] `rebuild` → table réelle.
-- [ ] **Liste filtrable** (Twig + HTMX) : filtres, tri, colonnes ; soumise à l'ACL.
+- [~] **Liste filtrable** (Twig + HTMX) : colonnes, tri et pagination ✅ (`/e/{entity}`, composant
+      `record_table`, état dans l'URL — **ADR n°23**). Le filtre d'accès traverse déjà la requête,
+      avec une source ouverte déclarée. *Reste : les **filtres** — repris après le formulaire, la
+      lecture n'ayant pas à être raffinée tant que l'écriture n'est pas traversée ; et les vrais
+      contributeurs d'accès (`own`, puis `team` avec la satellite).*
 - [ ] **Formulaire** création/édition (Twig + HTMX) piloté par les métadonnées.
 - [ ] Tests sur : rebuild, repository, filtrage ACL.
 

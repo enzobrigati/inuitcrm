@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace App\Domain;
 
+use App\Domain\Metadata\EntityDefinition;
+use App\Domain\Metadata\Exception\InvalidRecord;
 use DateTimeImmutable;
 use OutOfBoundsException;
 
@@ -142,5 +144,61 @@ final class Record
     public function values(): array
     {
         return $this->values;
+    }
+
+    /**
+     * Vérifie que cet enregistrement, **complet**, respecte le contrat de son entité : aucune clé
+     * inconnue (typo, ou colonne système faufilée dans les valeurs métier), et chaque champ
+     * `NOT NULL` présent et non nul.
+     *
+     * Sens de la relation : c'est l'objet **douteux** qui prouve sa conformité au référentiel, et
+     * non le référentiel qui valide ses visiteurs. Une `EntityDefinition` décrit une entité ; lui
+     * confier la validation de chacun de ses lecteurs (enregistrement, requête, formulaire,
+     * import) la ferait grossir au rythme de ses clients.
+     *
+     * @throws InvalidRecord
+     */
+    public function validateAgainst(EntityDefinition $definition): void
+    {
+        foreach (array_keys($this->values) as $key) {
+            if (null === $definition->field($key)) {
+                throw InvalidRecord::unknownField($definition->name, $key);
+            }
+        }
+
+        foreach ($definition->fields() as $field) {
+            if ($field->nullable) {
+                continue;
+            }
+
+            if (!$this->has($field->name) || null === $this->get($field->name)) {
+                throw InvalidRecord::missingRequiredField($definition->name, $field->name);
+            }
+        }
+    }
+
+    /**
+     * Vérifie les seules modifications en attente : chaque clé est un champ connu, et aucun champ
+     * `NOT NULL` n'est ramené à null. À la différence de {@see validateAgainst()}, n'exige pas la
+     * présence des requis — un update ne touche que ce qu'il déclare.
+     *
+     * Deux méthodes plutôt qu'un drapeau : « complet » et « partiel » sont deux contrats, pas
+     * deux modes d'un même contrat.
+     *
+     * @throws InvalidRecord
+     */
+    public function validateChangesAgainst(EntityDefinition $definition): void
+    {
+        foreach ($this->changes() as $name => $value) {
+            $field = $definition->field($name);
+
+            if (null === $field) {
+                throw InvalidRecord::unknownField($definition->name, $name);
+            }
+
+            if (!$field->nullable && null === $value) {
+                throw InvalidRecord::missingRequiredField($definition->name, $name);
+            }
+        }
     }
 }

@@ -1,0 +1,14 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ entity }} — CRM{% endblock %}
+
+{% block body %}
+    <main class="container mx-auto py-10">
+        <header class="mb-6 flex items-baseline justify-between">
+            <h1 class="text-2xl font-bold tracking-tight text-fg">{{ entity }}</h1>
+            <a href="{{ path('home') }}" class="text-sm text-fg-muted hover:text-fg">Accueil</a>
+        </header>
+
+        {{ include('components/record_table.html.twig') }}
+    </main>
+{% endblock %}
