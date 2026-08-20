@@ -20,6 +20,10 @@ use App\Domain\Metadata\Exception\InvalidDefinition;
  *
  * Ne contient que les champs *métier*. Les champs système (id, dates, propriétaire, équipe)
  * seront ajoutés par le moteur au rebuild — pas déclarés ici.
+ *
+ * Porte aussi la **dérivation** de ses clés de traduction : aucun libellé n'est stocké dans les
+ * métadonnées, seule la convention de nommage l'est (ADR n°24). Un libellé saisi deviendrait sa
+ * propre clé — le renommer orphelinerait les autres locales.
  */
 final readonly class EntityDefinition
 {
@@ -62,5 +66,29 @@ final readonly class EntityDefinition
     public function field(string $name): ?FieldDefinition
     {
         return $this->fields[$name] ?? null;
+    }
+
+    /** Clé du libellé singulier de l'entité — « Visite guidée ». */
+    public function labelKey(): string
+    {
+        return $this->name.'.label';
+    }
+
+    /**
+     * Clé du libellé pluriel — « Visites guidées ». Champ distinct et non dérivé : aucune règle
+     * de pluralisation fiable en français (`travail`/`travaux`).
+     */
+    public function labelPluralKey(): string
+    {
+        return $this->name.'.label_plural';
+    }
+
+    /**
+     * Clé du libellé d'un champ. Préfixe et non clé complète : `.help`, `.placeholder` et les
+     * libellés d'options viendront s'y suffixer sans ajouter d'attribut aux métadonnées.
+     */
+    public function fieldLabelKey(string $field): string
+    {
+        return $this->name.'.field.'.$field.'.label';
     }
 }

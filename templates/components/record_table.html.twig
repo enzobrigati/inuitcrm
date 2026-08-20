@@ -30,7 +30,7 @@ hx-swap="outerHTML" des liens.
                        hx-swap="outerHTML"
                        hx-push-url="true"
                        class="inline-flex items-center gap-1 hover:text-fg">
-                        {{ field.name }}
+                        {{ field_label(definition, field) }}
                         {% if active %}
                             {% if direction.value == 'asc' %}
                                 <span class="icon-[lucide--arrow-up] text-primary"></span>

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0593a170dbcd7688a5cf00b8459f5fcd",
+    "content-hash": "bce57c1a81ab806f14ea96010e86073a",
     "packages": [
         {
             "name": "doctrine/collections",
@@ -1189,6 +1189,34 @@
                 }
             ],
             "time": "2025-03-06T22:45:56+00:00"
+        },
+        {
+            "name": "inuit/tourism",
+            "version": "dev-dev",
+            "dist": {
+                "type": "path",
+                "url": "packages/inuit/tourism",
+                "reference": "efb083295a8d4a00fcd631cd007356ad4aff9e13"
+            },
+            "require": {
+                "php": ">=8.4",
+                "symfony/dependency-injection": "8.1.*",
+                "symfony/http-kernel": "8.1.*"
+            },
+            "type": "symfony-bundle",
+            "autoload": {
+                "psr-4": {
+                    "Inuit\\Tourism\\": "src/"
+                }
+            },
+            "license": [
+                "AGPL-3.0-or-later"
+            ],
+            "description": "Module Tourisme — entités métier d'un office de tourisme.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
         },
         {
             "name": "monolog/monolog",
@@ -11229,7 +11257,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "inuit/tourism": 20
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {

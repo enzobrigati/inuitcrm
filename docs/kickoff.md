@@ -30,7 +30,7 @@ Juste assez de moteur de métadonnées pour porter **une** entité. Ne pas gén�
 - [x] **Modèle de métadonnées** minimal (`Domain`) : `EntityDefinition` / `FieldDefinition` /
       `FieldType` (string, int, date, bool, money). *Relation différée à la Phase 2 (contre un
       besoin réel : `Visite → Guide`).*
-- [x] **Format de métadonnées** : **code PHP** via `MetadataProvider`, `EntityDefinition` comme
+- [x] **Format de métadonnées** : **code PHP** via `MetadataProviderInterface`, `EntityDefinition` comme
       format canonique ; pas de table de définitions (différée avec l'admin runtime). Cf. **ADR n°9**.
 - [x] **Rebuild v0** : **apply-direct**, pas de migration versionnée (cf. **ADR n°11**). `SchemaFactory`
       (métadonnées → schéma cible) + `SchemaRebuilder` (introspection filtrée `e_*` → `Comparator` →

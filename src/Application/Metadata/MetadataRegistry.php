@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace App\Application\Metadata;
 
 use App\Domain\Metadata\EntityDefinition;
-use App\Domain\Metadata\MetadataProvider;
+use App\Domain\Metadata\MetadataProviderInterface;
 
 /**
  * Agrège les entités de tous les modules branchés et les expose indexées par nom.
@@ -28,7 +28,7 @@ final class MetadataRegistry
     private ?array $entities = null;
 
     /**
-     * @param iterable<MetadataProvider> $providers
+     * @param iterable<MetadataProviderInterface> $providers
      */
     public function __construct(
         private readonly iterable $providers,

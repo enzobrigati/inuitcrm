@@ -3,6 +3,8 @@ parameters:
     paths:
         - src
         - tests
+        # Les modules vivent en package local (atelier `packages/`, ADR n°24) : même niveau max.
+        - packages
     excludePaths:
         # Bootstrap framework généré. getAllowedEnvs() y est un override de la
         # méthode privée de KernelTrait : appelée au runtime, mais PHPStan analyse

@@ -11,19 +11,19 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace App\Module\Tourism;
+namespace Inuit\Tourism;
 
 use App\Domain\Metadata\EntityDefinition;
 use App\Domain\Metadata\FieldDefinition;
 use App\Domain\Metadata\FieldType;
-use App\Domain\Metadata\MetadataProvider;
+use App\Domain\Metadata\MetadataProviderInterface;
 
 /**
  * Métadonnées livrées par le module Tourisme.
  *
  * Cobaye du premier slice : l'entité Visite (guidée), qui exerce plusieurs types de champ.
  */
-final class TourismMetadataProvider implements MetadataProvider
+final class TourismMetadataProvider implements MetadataProviderInterface
 {
     public function entities(): iterable
     {

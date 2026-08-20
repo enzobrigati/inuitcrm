@@ -53,14 +53,35 @@ Guides, Visites guidées, Visites de groupe). Objectif directeur : **flexibilit�
 
 - **Le noyau (`Core`) se traite comme le premier module.** Core et module « Tourisme »
   utilisent exactement les mêmes mécanismes d'enregistrement (dogfooding).
-- Extension par **events + services tagués** (patterns Symfony), pas par héritage.
-- **Une seule application Symfony** + modules comme composants namespacés + registre de
-  modules maison. On ne packagera en bundles Composer que ce qui doit vivre hors du dépôt.
+- **Tout module est un bundle Symfony** (ADR n°24). C'est le bundle qui fait découvrir
+  `translations/`, `templates/` et les services d'un module **sans que le noyau le nomme** —
+  un registre maison aurait été une API prématurée, le bundle est un contrat déjà existant.
+  Les tags (`crm.metadata_provider`, `crm.access_constraint`) se posent dans `Kernel::build()`
+  via `registerForAutoconfiguration()` : un `_instanceof` ne couvre pas les services d'un bundle.
+- Un module **ne se branche jamais** sur le noyau en héritant d'une de ses classes concrètes :
+  events, services tagués ou **décoration**. Motif : l'héritage est *exclusif*, deux modules ne
+  peuvent pas étendre le même point. Ailleurs il est normal (classes de base du framework,
+  hiérarchies de valeurs internes à une couche) — le code hérite d'`AbstractBundle`,
+  d'`AbstractController` et de `Command` sans que ce soit une entorse.
+- **Une seule application Symfony.** Les modules vivent dans l'atelier `packages/`
+  (`type: path` + symlink) : poste de travail, pas architecture — un module en sortira vers son
+  propre dépôt le jour où il doit vivre hors du repo, sans changement de code.
+  ⚠️ Composer **n'isole rien** (autoloader unique) : `packages/` rend une dépendance déclarable,
+  pas effective. L'isolation réelle demandera deptrac ou une règle PHPStan.
 - **Ne pas exposer d'API publique de modules** avant d'avoir écrit soi-même 2-3 modules et
   senti les vrais joints. Stabiliser un contrat trop tôt = dette.
+- **Mode d'emploi : `docs/modules.md`** — structure d'un module, livraison d'entités et de
+  libellés, ce que Symfony découvre seul et ce qu'il faut déclarer, limites connues.
 
 ## Décisions prises (ADR)
 
+- **Libellés hors métadonnées** : aucune définition ne porte de texte. Les clés de traduction
+  se **dérivent** des noms (`visite.field.capacite.label`) et le module livre son catalogue
+  `metadata`. Corollaire : `crm:rebuild` signale les clés manquantes, et l'affichage retombe
+  sur le nom technique plutôt que d'afficher une clé (ADR n°24).
+- **Chaque office aura son dépôt** forké du skeleton (modèle Sylius/Sulu). Conséquence assumée :
+  les métadonnées d'un module sont une **API publique avec des données derrière** — le vrai
+  déclencheur du « pas d'API publique trop tôt » est le deuxième **office**, pas le deuxième module.
 - **Création d'entités = les deux** : entités structurantes livrées par **modules**
   (métadonnées versionnées dans Git) **ET** création par **admin en prod** (métadonnées en
   base). Ces deux sources devront coexister (priorité, fusion, migration) — **mais pas dans

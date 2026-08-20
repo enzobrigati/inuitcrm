@@ -1,0 +1,16 @@
+# Libellés des métadonnées livrées par le module Tourisme.
+#
+# Les clés ne sont jamais saisies : elles se dérivent du nom de l'entité et de celui du champ
+# (EntityDefinition::labelKey() et consorts). Renommer un libellé ne casse donc aucune autre
+# locale, et l'admin qui créera un champ n'aura pas à inventer de clé.
+#
+# `.label` est un suffixe : `.help`, `.placeholder` et les libellés d'options d'une liste de
+# choix viendront ici même, sans toucher aux métadonnées.
+
+visite.label: Visite guidée
+visite.label_plural: Visites guidées
+
+visite.field.date.label: Date
+visite.field.capacite.label: Capacité
+visite.field.langue.label: Langue
+visite.field.tarif.label: Tarif

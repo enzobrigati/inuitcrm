@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=../../../../vendor/symfony/dependency-injection/Loader/schema/services.schema.json
+# Services du module — miroir exact de config/services.yaml du noyau : un module s'enregistre
+# comme le Core, pas autrement (dogfooding). Autodécouverte plutôt qu'énumération : un service
+# ajouté au module n'a rien à déclarer ici.
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true   # vaut au provider le tag posé par Kernel::build()
+
+    Inuit\Tourism\:
+        resource: '../src/'
+        exclude:
+            - '../src/TourismBundle.php'   # un bundle n'est pas un service

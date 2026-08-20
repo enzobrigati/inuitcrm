@@ -12,7 +12,7 @@ file that was distributed with this source code.
 EOF;
 
 $finder = (new PhpCsFixer\Finder())
-    ->in([__DIR__.'/src', __DIR__.'/tests'])
+    ->in([__DIR__.'/src', __DIR__.'/tests', __DIR__.'/packages'])
 ;
 
 return (new PhpCsFixer\Config())

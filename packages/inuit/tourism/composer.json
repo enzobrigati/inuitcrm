@@ -1,0 +1,17 @@
+{
+    "name": "inuit/tourism",
+    "description": "Module Tourisme — entités métier d'un office de tourisme.",
+    "type": "symfony-bundle",
+    "license": "AGPL-3.0-or-later",
+    "require": {
+        "php": ">=8.4",
+        "symfony/dependency-injection": "8.1.*",
+        "symfony/http-kernel": "8.1.*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Inuit\\Tourism\\": "src/"
+        }
+    },
+    "minimum-stability": "stable"
+}

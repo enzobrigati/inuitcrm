@@ -82,9 +82,10 @@ final class EntityListControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
 
-        // Les en-têtes sont les champs déclarés, dans l'ordre de la définition.
+        // Les en-têtes sont les champs déclarés, dans l'ordre de la définition, et affichés sous
+        // leur libellé traduit — jamais sous leur nom technique (ADR n°24).
         self::assertSame(
-            ['date', 'capacite', 'langue', 'tarif'],
+            ['Date', 'Capacité', 'Langue', 'Tarif'],
             $crawler->filter('thead th')->each(static fn ($th): string => trim($th->text())),
         );
 

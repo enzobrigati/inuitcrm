@@ -30,8 +30,9 @@ final class HomeController extends AbstractController
     {
         // Les entités disponibles viennent du registre : rien n'est écrit en dur, un module qui
         // en livre une nouvelle la voit apparaître ici. Préfiguration de la future navigation.
+        // Les définitions entières et non leurs noms : le menu affiche des libellés.
         return $this->render('home/index.html.twig', [
-            'entities' => array_keys($this->registry->entities()),
+            'entities' => $this->registry->entities(),
         ]);
     }
 }

@@ -48,4 +48,19 @@ final class EntityDefinitionTest extends TestCase
         self::assertNull($definition->field('inexistant'));
         self::assertCount(1, $definition->fields());
     }
+
+    /**
+     * Les clés se dérivent des noms : rien n'est saisi, donc rien ne peut diverger du modèle
+     * ni obliger l'admin à inventer un identifiant (ADR n°24).
+     */
+    public function testDerivesTranslationKeysFromNames(): void
+    {
+        $definition = new EntityDefinition('visite', [
+            new FieldDefinition('capacite', FieldType::Integer),
+        ]);
+
+        self::assertSame('visite.label', $definition->labelKey());
+        self::assertSame('visite.label_plural', $definition->labelPluralKey());
+        self::assertSame('visite.field.capacite.label', $definition->fieldLabelKey('capacite'));
+    }
 }

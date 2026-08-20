@@ -19,7 +19,7 @@ namespace App\Domain\Metadata;
  * Interface pure (aucun attribut framework) : le tag qui permet au moteur de collecter
  * les providers est déclaré dans config/services.yaml, pas ici.
  */
-interface MetadataProvider
+interface MetadataProviderInterface
 {
     /** @return iterable<EntityDefinition> */
     public function entities(): iterable;
